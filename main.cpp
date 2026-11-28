@@ -1,6 +1,3 @@
-//
-// Created by lenovo on 2026/11/28.
-//
 #include<cstdio>
 #include<cstdint>
 #include<cstring>
@@ -31,7 +28,6 @@ static unsigned short crc16(const unsigned char* p,int n) {
     }
     return crc;
 }
-
 static int build_frame(unsigned char type,unsigned char seq,const unsigned char* data,int dlen,unsigned char*out) {
     if (dlen<0||dlen>255)return 0;
     out[0]=SYNC0;
@@ -48,19 +44,21 @@ static int build_frame(unsigned char type,unsigned char seq,const unsigned char*
     out[7+dlen]=(unsigned char)(c>>8);
     return 8+dlen;
 }
-static int build_frame(unsigned char type,unsigned char seq,const unsigned char* data,int dlen,unsigned char*out) {
-    if (dlen<0||dlen>255)return 0;
-    out[0]=SYNC0;
-    out[1]=SYNC1;
-    out[2]=VER;
-    out[3]=type;
-    out[4]=seq;
-    out[5]=(unsigned char)dlen;
-    for (int i=0;i<dlen;i++) {
-        out[6+i]=data[i];
-    }
-    unsigned short c=crc16(out+2,4+dlen);
-    out[6+dlen]=(unsigned char)(c& 0xFF);
-    out[7+dlen]=(unsigned char)(c>>8);
-    return 8+dlen;
+static int open_serial(const char* path) {
+    int fd=open(path,O_RDWR|O_NOCTTY);
+    if (fd < 0) { perror("open"); return -1; }
+
+    struct termios tio;
+    if (tcgetattr(fd, &tio) != 0) { perror("tcgetattr"); close(fd); return -1; }
+
+    cfmakeraw(&tio);
+    cfsetispeed(&tio, B115200);
+    cfsetospeed(&tio, B115200);
+    tio.c_cflag |= (CLOCAL | CREAD);
+    tio.c_cflag &= ~(PARENB | CSTOPB | CSIZE);
+    tio.c_cflag |= CS8;
+    tio.c_cc[VMIN]  = 0;
+    tio.c_cc[VTIME] = 0;
+    if (tcsetattr(fd, TCSANOW, &tio) != 0) { perror("tcsetattr"); close(fd); return -1; }
+    return fd;
 }
