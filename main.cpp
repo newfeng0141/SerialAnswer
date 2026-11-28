@@ -57,8 +57,39 @@ static int open_serial(const char* path) {
     tio.c_cflag |= (CLOCAL | CREAD);
     tio.c_cflag &= ~(PARENB | CSTOPB | CSIZE);
     tio.c_cflag |= CS8;
-    tio.c_cc[VMIN]  = 0;
-    tio.c_cc[VTIME] = 0;
+    tio.c_cc[VMIN] =0;
+    tio.c_cc[VTIME]=0;
     if (tcsetattr(fd, TCSANOW, &tio) != 0) { perror("tcsetattr"); close(fd); return -1; }
     return fd;
+}
+
+static int read_byte(int fd, int timeout_ms) {
+    for (;;) {
+        fd_set set;
+        FD_ZERO(&set);
+        FD_SET(fd, &set);
+        struct timeval tv;
+        tv.tv_sec =timeout_ms/1000;
+        tv.tv_usec=(timeout_ms % 1000)*1000;
+
+        int r=select(fd+1,&set,nullptr,nullptr,&tv);
+        if (r<0&&errno==EINTR)continue;
+        if (r<=0)return  -1;
+
+    }
+}
+static int read_byte(int fd, int timeout_ms) {
+    for (;;) {
+        fd_set set;
+        FD_ZERO(&set);
+        FD_SET(fd, &set);
+        struct timeval tv;
+        tv.tv_sec =timeout_ms/1000;
+        tv.tv_usec=(timeout_ms % 1000)*1000;
+        
+        int r=select(fd+1,&set,nullptr,nullptr,&tv);
+        if (r<0&&errno==EINTR)continue;
+        if (r<=0)return  -1;
+        
+    }
 }
