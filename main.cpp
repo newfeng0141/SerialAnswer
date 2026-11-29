@@ -124,3 +124,12 @@ static int read_frame(int fd,unsigned char* buf,int cap,int timeout_ms) {
 static unsigned short u16(const unsigned char*p,int i) {
     return (unsigned short)(p[i]|p[i+1]<<8);
 }
+
+
+static float f32(const unsigned char*p,int i) {
+    unsigned int bits=(unsigned int)p[i]
+                        |((unsigned int)p[i+1]<<8)
+                        |((unsigned int)p[i+2]<<16)
+                        |((unsigned int)p[i+3]<<24);
+    float v;
+}
