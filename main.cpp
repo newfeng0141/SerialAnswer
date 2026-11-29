@@ -119,3 +119,8 @@ static int read_frame(int fd,unsigned char* buf,int cap,int timeout_ms) {
     return total;
     
 }
+
+
+static unsigned short u16(const unsigned char*p,int i) {
+    return (unsigned short)(p[i]|p[i+1]<<8);
+}
