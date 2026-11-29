@@ -87,7 +87,7 @@ static int read_byte(int fd, int timeout_ms) {
     }
 }
 
-
+static void hexdump(const char* tag,const unsigned char*p,int n);
 
 static int read_frame(int fd,unsigned char* buf,int cap,int timeout_ms) {
     int prev=-1;
@@ -104,11 +104,11 @@ static int read_frame(int fd,unsigned char* buf,int cap,int timeout_ms) {
         if (b<0)return -1;
         buf[i]=(unsigned char)b;
     }
-    
+
     int len=buf[5];
     int total=8+len;
     if (total>cap)return -1;
-    for (int i=0;i<len;i++) {
+    for (int i=0;i<len+2;i++) {
         int b=read_byte(fd,200);
         if (b<0)return -1;
         buf[6+i]=(unsigned char)b;
@@ -116,11 +116,12 @@ static int read_frame(int fd,unsigned char* buf,int cap,int timeout_ms) {
     unsigned short want=crc16(buf+2,4+len);
     unsigned short got=(unsigned short)(buf[6+len]|(buf[7+len]<<8));
     if (want!=got) {
+        hexdump("RAW: ", buf, 8 + len);
         printf("[CRC]not correct,exp%04x,recieve%04x\n",(unsigned)want,(unsigned)got);
         return -2;
     }
     return total;
-    
+
 }
 
 
@@ -199,18 +200,21 @@ static void show_reply(const unsigned char*f,int n) {
 }
 
 int main(int argc,char** argv) {
-    if (argc!=2){std::cout<<"用法: %s /dev/pts/3\n"<<argv[0]<<std::endl;return 1;};
+    if (argc!=2){printf("用法: %s /dev/pts/3\n", argv[0]);return 1;};
     int fd=open_serial(argv[1]);
     if (fd<0)return 1;
 
     setvbuf(stdout,nullptr,_IONBF,0);
     printf("已连 %s（115200 8N1）。输入 TYPE SEQ [DATA...]，q 退出。\n", argv[1]);
 
-    string line;
+
     for (;;) {
         printf(">");
+        string line;
         if (!getline(cin,line))break;
+        if (line.empty()) continue;
         if (line[0]=='q'||line[0]=='Q')break;
+
 
         vector<uint8_t> data;
         unsigned char type=0,seq=0;
@@ -250,7 +254,7 @@ int main(int argc,char** argv) {
             std::printf("  回条超时\n");
             continue;
         }
-        if (m < 0) continue;                       
+        if (m < 0) continue;
 
         hexdump("RX: ", reply.data(), m);
         show_reply(reply.data(), m);
@@ -260,5 +264,4 @@ int main(int argc,char** argv) {
     return 0;
 
 }
-
 
