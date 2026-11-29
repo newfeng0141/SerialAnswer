@@ -8,7 +8,9 @@
 #include <iostream>
 #include<unistd.h>
 #include<termios.h>
-
+#include <vector>
+#include<sstream>
+using namespace std;
 static const unsigned char SYNC0=0xA5;
 static const unsigned char SYNC1=0x5A;
 static const unsigned char VER=0x03;
@@ -197,12 +199,66 @@ static void show_reply(const unsigned char*f,int n) {
 }
 
 int main(int argc,char** argv) {
-    if (argc!=2){std::cout<<"用法: %s /dev/pts/3\n"<<argv[0]<<std::endl;return 1};
+    if (argc!=2){std::cout<<"用法: %s /dev/pts/3\n"<<argv[0]<<std::endl;return 1;};
     int fd=open_serial(argv[1]);
     if (fd<0)return 1;
 
     setvbuf(stdout,nullptr,_IONBF,0);
-    
+    printf("已连 %s（115200 8N1）。输入 TYPE SEQ [DATA...]，q 退出。\n", argv[1]);
+
+    string line;
+    for (;;) {
+        printf(">");
+        if (!getline(cin,line))break;
+        if (line[0]=='q'||line[0]=='Q')break;
+
+        vector<uint8_t> data;
+        unsigned char type=0,seq=0;
+        istringstream iss(line);
+        unsigned int value = 0;
+        int cnt = 0;
+        while (iss>>hex>>value) {
+            if (cnt==0)type=static_cast<unsigned char>(value);
+            else if (cnt==1)seq=static_cast<unsigned char>(value);
+            else if (data.size() < 256) data.push_back(static_cast<uint8_t>(value));
+            ++cnt;
+        }
+        if (cnt<2) {
+            printf("至少输入 TYPE 和 SEQ\n");
+            continue;
+        }
+        std::vector<uint8_t> frame(MAX_FRAME);
+        const int n = build_frame(type, seq,
+                                  data.data(), static_cast<int>(data.size()),
+                                  frame.data());
+        if (n == 0) {
+            std::printf("  载荷太长（>255）\n");
+            continue;
+        }
+        frame.resize(static_cast<std::size_t>(n));
+        hexdump("TX: ", frame.data(), n);
+
+        const ssize_t written = write(fd, frame.data(), frame.size());
+        if (written != n) {
+            std::perror("write");
+            continue;
+        }
+
+        std::vector<uint8_t> reply(MAX_FRAME);
+        const int m = read_frame(fd, reply.data(), static_cast<int>(reply.size()), 1500);
+        if (m == -1) {
+            std::printf("  回条超时\n");
+            continue;
+        }
+        if (m < 0) continue;                       
+
+        hexdump("RX: ", reply.data(), m);
+        show_reply(reply.data(), m);
+    }
+
+    close(fd);
+    return 0;
+
 }
 
 
