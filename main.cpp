@@ -11,35 +11,35 @@
 #include <vector>
 #include<sstream>
 using namespace std;
-static const unsigned char SYNC0=0xA5;
+static const unsigned char SYNC0=0xA5; // 同步头第1字节
 static const unsigned char SYNC1=0x5A;
-static const unsigned char VER=0x03;
-static const int MAX_FRAME=8+255;
+static const unsigned char VER=0x03;    // 协议版本
+static const int MAX_FRAME=8+255;      // 一帧最大字节数
 
-static unsigned short crc16(const unsigned char* p,int n) {
-    unsigned short crc=0xFFFF;
-    for (int i=0;i<n;i++) {
-        crc^=(unsigned short)p[i]<<8;
+static unsigned short crc16(const unsigned char* p,int n) {     //CRC计算。参数：宽度、多项式、初值、反射、输出异或  //宽度16
+    unsigned short crc=0xFFFF;      //初值
+    for (int i=0;i<n;i++) {     //1字节==8bit，所以8轮。
+        crc^=(unsigned short)p[i]<<8;                          //高位先走"的方向，就叫非反射（normal）
         for (int k=0;k<8;k++) {
-            if (crc& 0x8000) {
-                 crc=(unsigned short)((crc<<1)^0x1021);
+            if (crc& 0x8000) {                              //手册规定无反射，看最高位
+                 crc=(unsigned short)((crc<<1)^0x1021);  //多项式
             }else {
                 crc=(unsigned short)(crc<<1);
-            }
+            }                                            //无异或
 
         }
     }
     return crc;
 }
 static int build_frame(unsigned char type,unsigned char seq,const unsigned char* data,int dlen,unsigned char*out) {
-    if (dlen<0||dlen>255)return 0;
+    if (dlen<0||dlen>255)return 0;              //out[]是缓冲区
     out[0]=SYNC0;
-    out[1]=SYNC1;
-    out[2]=VER;
-    out[3]=type;
-    out[4]=seq;
-    out[5]=(unsigned char)dlen;
-    for (int i=0;i<dlen;i++) {
+    out[1]=SYNC1;                              //包头
+    out[2]=VER;                                //版本
+    out[3]=type;                              //接口号
+    out[4]=seq;                               //序号
+    out[5]=(unsigned char)dlen;               //载荷长度
+    for (int i=0;i<dlen;i++) {               //data
         out[6+i]=data[i];
     }
     unsigned short c=crc16(out+2,4+dlen);
@@ -47,21 +47,21 @@ static int build_frame(unsigned char type,unsigned char seq,const unsigned char*
     out[7+dlen]=(unsigned char)(c>>8);
     return 8+dlen;
 }
-static int open_serial(const char* path) {
-    int fd=open(path,O_RDWR|O_NOCTTY);
+static int open_serial(const char* path) {       //每一个系统调用的第一个参数都是 fd（进程表中的下标）——内核看到这个整数，就去第①层查表 → 找到第②层状态 → 操作第③层设备
+    int fd=open(path,O_RDWR|O_NOCTTY);      //Linux 内核开发者写死的接口约定。（flags)标志位
     if (fd < 0) { perror("open"); return -1; }
 
     struct termios tio;
     if (tcgetattr(fd, &tio) != 0) { perror("tcgetattr"); close(fd); return -1; }
 
     cfmakeraw(&tio);
-    cfsetispeed(&tio, B115200);
+    cfsetispeed(&tio, B115200);             //波特率
     cfsetospeed(&tio, B115200);
-    tio.c_cflag |= (CLOCAL | CREAD);
-    tio.c_cflag &= ~(PARENB | CSTOPB | CSIZE);
-    tio.c_cflag |= CS8;
-    tio.c_cc[VMIN] =0;
-    tio.c_cc[VTIME]=0;
+    tio.c_cflag |= (CLOCAL | CREAD);              //置1
+    tio.c_cflag &= ~(PARENB | CSTOPB | CSIZE);    //清0
+    tio.c_cflag |= CS8;                           //置1
+    tio.c_cc[VMIN] =0;                            //非阻塞读
+    tio.c_cc[VTIME]=0;//和后面的select配合
     if (tcsetattr(fd, TCSANOW, &tio) != 0) { perror("tcsetattr"); close(fd); return -1; }
     return fd;
 }
