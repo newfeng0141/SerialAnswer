@@ -132,4 +132,12 @@ static float f32(const unsigned char*p,int i) {
                         |((unsigned int)p[i+2]<<16)
                         |((unsigned int)p[i+3]<<24);
     float v;
+    std::memcpy(&v,&bits,sizeof(v));
+    return v;
+}
+
+static void hexdump(const char* tag,const unsigned char*p,int n) {
+    printf("%s",tag);
+    for (int i=0;i<n;i++)printf("%02x",(unsigned)p[i]);
+    printf("\n");
 }
