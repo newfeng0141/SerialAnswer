@@ -76,20 +76,46 @@ static int read_byte(int fd, int timeout_ms) {
         if (r<0&&errno==EINTR)continue;
         if (r<=0)return  -1;
 
+        unsigned char b=0;
+        ssize_t n=read(fd,&b,1);
+        if (n==1)return (int)b;
+        if (n<0&&errno==EINTR)continue;
+        return -1;
     }
 }
-static int read_byte(int fd, int timeout_ms) {
+
+
+
+static int read_frame(int fd,unsigned char* buf,int cap,int timeout_ms) {
+    int prev=-1;
     for (;;) {
-        fd_set set;
-        FD_ZERO(&set);
-        FD_SET(fd, &set);
-        struct timeval tv;
-        tv.tv_sec =timeout_ms/1000;
-        tv.tv_usec=(timeout_ms % 1000)*1000;
-        
-        int r=select(fd+1,&set,nullptr,nullptr,&tv);
-        if (r<0&&errno==EINTR)continue;
-        if (r<=0)return  -1;
-        
+        int b=read_byte(fd,timeout_ms);
+        if (b<0)return -1;
+        if (prev==SYNC0&&b==SYNC1)break;
+        prev=b;
     }
+    buf[0]=SYNC0;
+    buf[1]=SYNC1;
+    for (int i=2;i<6;i++) {
+        int b=read_byte(fd,200);
+        if (b<0)return -1;
+        buf[i]=(unsigned char)b;
+    }
+    
+    int len=buf[5];
+    int total=8+len;
+    if (total>cap)return -1;
+    for (int i=0;i<len;i++) {
+        int b=read_byte(fd,200);
+        if (b<0)return -1;
+        buf[6+i]=(unsigned char)b;
+    }
+    unsigned short want=crc16(buf+2,4+len);
+    unsigned short got=(unsigned short)(buf[6+len]|(buf[7+len]<<8));
+    if (want!=got) {
+        printf("[CRC]not correct,exp%04x,recieve%04x\n",(unsigned)want,(unsigned)got);
+        return -2;
+    }
+    return total;
+    
 }
