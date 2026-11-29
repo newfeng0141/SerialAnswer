@@ -5,6 +5,7 @@
 #include<cerrno>
 #include<sys/select.h>
 #include<fcntl.h>
+#include <iostream>
 #include<unistd.h>
 #include<termios.h>
 
@@ -193,6 +194,15 @@ static void show_reply(const unsigned char*f,int n) {
         default:
             printf("unknow_type\n");
     }
+}
+
+int main(int argc,char** argv) {
+    if (argc!=2){std::cout<<"用法: %s /dev/pts/3\n"<<argv[0]<<std::endl;return 1};
+    int fd=open_serial(argv[1]);
+    if (fd<0)return 1;
+
+    setvbuf(stdout,nullptr,_IONBF,0);
+    
 }
 
 
