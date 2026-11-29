@@ -141,3 +141,58 @@ static void hexdump(const char* tag,const unsigned char*p,int n) {
     for (int i=0;i<n;i++)printf("%02x",(unsigned)p[i]);
     printf("\n");
 }
+
+static void show_reply(const unsigned char*f,int n) {
+    if (n<8){printf("回条太短\n");return;}
+    int len=f[5];
+    const unsigned char*p=f+6;
+    printf("TYPE=%02x SEQ=%d LEN=%d\n",(unsigned)f[3],f[4],len);
+
+    switch (f[3]) {
+        case 0x81:
+            if (len < 20) {
+                printf("载荷长度不足\n");
+                break;
+            }
+            printf("铭牌：星图=%d 粗角=%.1f/%.1f/%.1f 轴速=%.2f 门限=%d\n",
+                   u16(p, 0), f32(p, 2), f32(p, 6), f32(p, 10), f32(p, 14), u16(p, 18));
+            break;
+
+        case 0xA0:
+            if (len < 9) {
+                printf("  载荷长度不足\n");
+                break;
+            }
+            printf("  定向: 实测角=%.1f 目标角=%.1f %s\n", f32(p, 0), f32(p, 4), p[8] ? "转动中" : "已停稳");
+            break;
+
+        case 0x82:
+            if (len < 18) {
+                printf("  载荷长度不足\n");
+                break;
+            }
+            printf("  取样: 样本号=%d 实测角=%.1f 目标角=%.1f 光强=%d/%d/%d %s 刻度=%d\n",
+            u16(p, 0), f32(p, 2), f32(p, 6), u16(p, 10), u16(p, 12), u16(p, 14),
+            p[16] ? "转动中" : "已停稳", p[17]);
+            break;
+
+        case 0x83:
+            if (len < 14) { printf("  载荷长度不足\n"); break; }
+            printf("  底账: 扫描=%d/%d/%d 留档=%d/%d/%d 刻度=%d 星门=%s\n",
+            u16(p, 0), u16(p, 2), u16(p, 4),
+            u16(p, 6), u16(p, 8), u16(p, 10), p[12],
+            p[13] ? "已开" : "未开");
+            break;
+
+        case 0x80:
+            if (len < 3) { printf("  载荷长度不足\n"); break; }
+            printf("  应答: 原接口=%02X 状态码=%02X 刻度=%d\n",
+               (unsigned)p[0], (unsigned)p[1], p[2]);
+            break;
+
+        default:
+            printf("unknow_type\n");
+    }
+}
+
+
