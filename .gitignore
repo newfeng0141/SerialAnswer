@@ -4,3 +4,8 @@ __pycache__/
 # 构建目录（CLion / 命令行）
 build/
 cmake-build-*/
+
+# 编译产物与可执行文件
+answer
+answer_auto
+cmake-build-*/
