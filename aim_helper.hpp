@@ -43,6 +43,13 @@ inline float bytesToDeg(const std::uint8_t* p) {
     return v;
 }
 
+// 角度归一化到 [0, 360)：362.6 -> 2.6。设备只认这个范围
+inline float wrapDeg(float deg) {
+    deg = std::fmod(deg, 360.0f);
+    if (deg < 0.0f) deg += 360.0f;
+    return deg;
+}
+
 // ---------- ② 光强 -> 偏差角度 ----------
 // 峰顶 1000，每偏 1° 掉 20 点；门限 960 即允许偏 2°
 inline float deviationDeg(std::uint16_t glow) {
@@ -52,7 +59,7 @@ inline float deviationDeg(std::uint16_t glow) {
 
 // 给出"下一次该往哪转"：measured 是刚测到的角，dir 是上一次的试探方向
 inline float nextTarget(float measured, std::uint16_t glow, int& dir, float stepScale = 1.0f) {
-    return measured + deviationDeg(glow) * static_cast<float>(dir) * stepScale;
+    return wrapDeg(measured + deviationDeg(glow) * static_cast<float>(dir) * stepScale);
 }
 
 // ---------- 回条解析：20 定向（A0，9 字节） ----------
@@ -98,6 +105,7 @@ template <class L>
 std::optional<AimStatus> aimAndWait(L& link, float deg, std::uint8_t& seq,
                                     int maxPolls = 20, int pollMs = 400,
                                     bool verbose = true) {
+    deg = wrapDeg(deg);                 // 设备只接受 0..360
     const auto payload = degToBytes(deg);
     AimStatus last;
     for (int i = 0; i < maxPolls; ++i) {
@@ -106,7 +114,12 @@ std::optional<AimStatus> aimAndWait(L& link, float deg, std::uint8_t& seq,
             const std::uint8_t s = ++seq;
             if (!link.send(0x20, s, payload)) return std::nullopt;
             const auto f = link.recv(1500);
-            if (f && (*f)[4] == s) st = parseAim(*f);
+            if (f && (*f)[4] == s) {
+                st = parseAim(*f);
+                if (!st && (*f)[3] == 0x80 && f->size() >= 9)   // 设备拒绝了：把状态码说出来
+                    std::printf("    [回条] 定向被拒：原接口=%02X 状态码=%02X\n",
+                                static_cast<unsigned>((*f)[6]), static_cast<unsigned>((*f)[7]));
+            }
         }
         if (!st) return std::nullopt;
         last = *st;

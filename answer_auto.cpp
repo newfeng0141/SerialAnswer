@@ -437,15 +437,9 @@ int main(int argc,char** argv) {
     printf("新增命令：/a 262.6 自动转向  /s 取样  /c 自动校准三路  /o 开门\n");
 
     MyLink link(fd);            // 新增：给 aim_helper 用的链路适配器
-    // 判题机要求 SEQ 严格递增（重复或倒退会回 80/06）。
-    // 每次重启都从 1 开始会撞上它记住的旧序号，所以把上次用到的序号存文件里，
-    // 下次接着往后加（文件 ~/.starweave_seq）。
+    // 判题机在每次重新打开串口时重置 SEQ，从 1 开始递增最稳；
+    // 手动命令用过更大的号，会自动接着加（见下面的 autoSeq 同步）。
     std::uint8_t autoSeq = 1;
-    if (FILE* f = fopen("/home/lenovo/.starweave_seq", "r")) {
-        int v = 0;
-        if (fscanf(f, "%d", &v) == 1) autoSeq = static_cast<std::uint8_t>(v);
-        fclose(f);
-    }
     unsigned short lastThreshold = 960;   // 新增：记住门限，/o 要用
 
     for (;;) {
@@ -558,10 +552,6 @@ int main(int argc,char** argv) {
         show_reply(reply.data(), m);
     }
 
-    if (FILE* f = fopen("/home/lenovo/.starweave_seq", "w")) {   // 记住这次的序号
-        fprintf(f, "%d\n", static_cast<int>(autoSeq));
-        fclose(f);
-    }
     close(fd);
     return 0;
 }
